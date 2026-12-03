@@ -19,7 +19,11 @@ const getUserDetailsFromToken = async (token: string) => {
 
     if(!user) throw new AppError(httpStatus.UNAUTHORIZED, 'You are not authorized')
     
-    return user;
+    return {
+        id: user.id,
+        role: user.role,
+        email: user.email
+    };
 }
 
 export default getUserDetailsFromToken;

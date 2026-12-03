@@ -3,9 +3,9 @@ import path from 'path';
 dotenv.config({ path: path.join((process.cwd(), '.env')) });
 
 const aws = {
-  accessKeyId: process.env.S3_BUCKET_ACCESS_KEY,
-  secretAccessKey: process.env.S3_BUCKET_SECRET_ACCESS_KEY,
-  region: process.env.AWS_REGION,
+  accessKeyId: process.env.AWS_ACCESS_KEY,
+  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+  region: process.env.AWS_BUCKET_REGION,
   bucket: process.env.AWS_BUCKET_NAME,
 };
 
@@ -15,7 +15,7 @@ const stripe = {
 };
 
 const admin_credentials = {
-  email: process.env.ADMIN_MAIL,
+  email: process.env.NODEMAILER_HOST_MAIL,
 };
 
 export default {
@@ -32,7 +32,7 @@ export default {
   jwt_refresh_secret: process.env.JWT_REFRESH_SECRET,
   jwt_access_expires_in: process.env.JWT_ACCESS_EXPIRES_IN,
   jwt_refresh_expires_in: process.env.JWT_REFRESH_EXPIRES_IN,
-  nodemailer_host_email: process.env.NODEMAILER_HOST_EMAIL,
+  nodemailer_host_email: process.env.NODEMAILER_HOST_MAIL,
   nodemailer_host_pass: process.env.NODEMAILER_HOST_PASS,
   socket_port: process.env.SOCKET_PORT,
   stripe_secret: process.env.STRIPE_API_SECRET,

@@ -54,6 +54,9 @@ model User {
   verification     Verification? 
   deviceHistory    DeviceHistory[]  
   notifications    Notification[]  
+  participant Participant[]
+  senderMessage Message[] @relation("SentMessage")
+  receiverMessage Message[] @relation("ReceiverMessage")
 }
 
 model DeviceHistory {
@@ -94,8 +97,53 @@ model Notification {
    user    User?     @relation(fields: [receiverId], references: [id]) 
 }
 
+// Chat App Model
+
+model Chats {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  status chat_status @default(active)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  participant Participant[]
+  message Message[]
+}
+
+model Participant {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  chatId String @db.ObjectId
+  userId String @db.ObjectId
+
+  chat Chats @relation(fields: [chatId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Message {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  chatId String @db.ObjectId
+  text String?
+  imgUrl String?
+  isSeen Boolean @default(false)
+  receiverId String @db.ObjectId
+  senderId String @db.ObjectId
+
+  chat Chats @relation(fields: [chatId], references: [id])
+  receiver User @relation("ReceiverMessage", fields: [receiverId], references: [id])
+  sender User @relation("SentMessage", fields: [senderId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+
 
 // Enums 
+
+enum chat_status {
+  blocked
+  active
+}
+
 enum status {
   active
   blocked

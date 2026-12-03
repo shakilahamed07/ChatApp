@@ -67,12 +67,14 @@ const resendOtp = async (payload: { email: string }) => {
     });
 
     const otpEmailPath = path.join(
-      __dirname,
-      '../../../../public/view/otp_mail.html',
-    );
+  process.cwd(),
+  'public',
+  'view',
+  'otp_mail.html',
+);
 
     await sendEmail(
-      user?.email,
+      user?.email || payload?.email,
       'Your One Time OTP',
       fs
         .readFileSync(otpEmailPath, 'utf8')
