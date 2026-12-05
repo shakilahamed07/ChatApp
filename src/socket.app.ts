@@ -64,13 +64,19 @@ const initiateSocketServer = (server: HttpServer) => {
     socket.on('my-chat-list', async (data, callback) => {
       const userId = data?.userId ?? user?.id;
       const chatList = await getMyChatList(userId);
-      console.log(chatList);
 
-      if (callback) {
-        callback({
+      try {
+        io.to(socket?.id).emit('getMyChatList', {
           success: true,
-          message: 'Chat data fetched successfully',
+          message: 'My chat list fetched successfully',
           data: chatList,
+        });
+      } catch (err) {
+        console.log(err);
+        callbackFn(callback, {
+          success: false,
+          message: 'Error fetching my chat list',
+          data: null,
         });
       }
     });
@@ -143,6 +149,7 @@ const initiateSocketServer = (server: HttpServer) => {
         data: messageData,
       });
 
+      //* check if message is saved
       if (!message) {
         io.to(socket?.id).emit('error', {
           success: false,
@@ -156,8 +163,9 @@ const initiateSocketServer = (server: HttpServer) => {
         });
       }
 
-      const receiverSocketId = getSocketId(data?.receiverId) as string;
+      const receiverSocketId = getSocketId(message?.receiverId) as string;
 
+      //* send message to receiver and sender
       if (receiverSocketId) {
         io.to(receiverSocketId).emit('new-message', {
           success: true,
@@ -172,12 +180,181 @@ const initiateSocketServer = (server: HttpServer) => {
         });
       }
 
+      const senderChatList = await getMyChatList(message?.senderId);
+      const receiverChatList = await getMyChatList(message?.receiverId);
+
+      //* send updated chat list to sender and receiver
+      io.to(socket?.id).emit('getMyChatList', {
+        success: true,
+        message: 'chat list updated',
+        data: senderChatList,
+      });
+
+      if (receiverSocketId) {
+        io.to(receiverSocketId).emit('getMyChatList', {
+          success: true,
+          message: 'chat list updated',
+          data: receiverChatList,
+        });
+      }
+
       callbackFn(callback, {
         success: true,
         message: 'Message sent successfully',
         data: message,
       });
+    });
 
+    //* Get message page
+    socket.on('get-message-page', async (data, callback) => {
+      if (!data?.chatId) {
+        return callbackFn(callback, {
+          success: false,
+          message: 'chatId is required',
+          data: null,
+        });
+      }
+
+      const chat = await prisma?.chats?.findFirst({
+        where: {
+          id: data?.chatId,
+        },
+        include: {
+          participant: {
+            where: {
+              userId: {
+                not: user?.id,
+              },
+            },
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                  profile: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!chat) {
+        return callbackFn(callback, {
+          success: false,
+          message: 'Chat not found',
+          data: null,
+        });
+      }
+
+      io.to(socket?.id).emit('messagePageInfo', {
+        success: true,
+        message: 'Chat fetched successfully',
+        data: chat.participant[0] ?? {},
+      });
+
+      const messages = await prisma?.message?.findMany({
+        where: {
+          chatId: chat.id,
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+        take: data?.limit ?? 10,
+      });
+
+      io.to(socket?.id).emit('get-message', {
+        success: true,
+        message: 'Messages fetched successfully',
+        data: messages,
+      });
+
+      return callbackFn(callback, {
+        success: true,
+        message: 'Messages fetched successfully',
+        data: messages,
+      });
+    });
+
+    //* message seen
+    socket.on('seen', async (data, callback) => {
+      try {
+        const chatId = data?.chatId;
+        const userId = data?.userId ?? user?.id;
+
+        if (!chatId) {
+          return callbackFn(callback, {
+            success: false,
+            message: 'chatId is required',
+            data: null,
+          });
+        }
+
+        const chat = await prisma?.chats?.findFirst({
+          where: {
+            id: chatId,
+          },
+          include: {
+            participant: {
+              select: {
+                userId,
+              },
+            },
+          },
+        });
+
+        if (!chat) {
+          return callbackFn(callback, {
+            success: false,
+            message: 'Chat not found',
+            data: null,
+          });
+        }
+
+        //* Update messages as seen
+        const updatedMessages = await prisma?.message?.updateMany({
+          where: {
+            chatId: chatId,
+            receiverId: userId,
+            isSeen: false,
+          },
+          data: {
+            isSeen: true,
+          },
+        });
+
+        const [userA, userB] = chat?.participant;
+        const userAChatList = await getMyChatList(userA?.userId as string);
+        const userBChatList = await getMyChatList(userB?.userId as string);
+
+        const userASocketId = getSocketId(userA?.userId as string);
+        const userBSocketId = getSocketId(userB?.userId as string);
+
+        //* Emit updated chat list to both users
+        io.to(userASocketId).emit('getMyChatList', {
+          success: true,
+          message: 'Chat list updated',
+          data: userAChatList,
+        });
+        io.to(userBSocketId).emit('getMyChatList', {
+          success: true,
+          message: 'Chat list updated',
+          data: userBChatList,
+        });
+
+        return callbackFn(callback, {
+          success: true,
+          message: 'Messages marked as seen',
+          data: {},
+        });
+      } catch (err: any) {
+        return callbackFn(callback, {
+          success: false,
+          message: err?.message ?? 'Error marking messages as seen',
+          data: null,
+        });
+      }
     });
 
     //* Join room
